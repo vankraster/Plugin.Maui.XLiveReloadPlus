@@ -1,0 +1,13 @@
+demo/Plugin.Maui.XLiveReloadPlus.DemoApp/.vs/
+demo/Plugin.Maui.XLiveReloadPlus.DemoApp/bin/
+demo/Plugin.Maui.XLiveReloadPlus.DemoApp/obj/
+src/.vs/
+src/Plugin.Maui.XLiveReloadPlus.CLI/bin/
+src/Plugin.Maui.XLiveReloadPlus.Core/.vs/
+src/Plugin.Maui.XLiveReloadPlus.Core/bin/
+src/Plugin.Maui.XLiveReloadPlus.Core/obj/
+src/Plugin.Maui.XLiveReloadPlus.Runtime/bin/
+src/Plugin.Maui.XLiveReloadPlus.Runtime/obj/
+src/Plugin.Maui.XLiveReloadPlus.VSExtension/bin/
+src/Plugin.Maui.XLiveReloadPlus.VSExtension/obj/
+src/Plugin.Maui.XLiveReloadPlus.VSExtension/.vs/
