@@ -1,6 +1,8 @@
 ﻿using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Plugin.Maui.XLiveReloadPlus.Core.Analysis;
+using Plugin.Maui.XLiveReloadPlus.Runtime.Compilation;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading.Channels;
@@ -173,33 +175,143 @@ public class IncrementalCompiler
             );
 
             // 🧠 Rulează generatorii (CommunityToolkit etc.)
+            // 🧠 Rulează generatorii (CommunityToolkit etc.)
             try
             {
                 var toolkitGenPath = FindToolkitGeneratorPath();
                 if (toolkitGenPath != null && File.Exists(toolkitGenPath))
                 {
                     var genAsm = Assembly.LoadFrom(toolkitGenPath);
-                    var genTypes = genAsm
-                        .GetTypes()
-                        .Where(t => typeof(ISourceGenerator).IsAssignableFrom(t) && !t.IsAbstract)
+                    var genTypes = genAsm.GetTypes()
+                        .Where(t => typeof(IIncrementalGenerator).IsAssignableFrom(t) && !t.IsAbstract)
                         .ToArray();
+                    //var genTypes = genAsm
+                    //    .GetTypes(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static)
+                    //    .Where(t => typeof(IIncrementalGenerator).IsAssignableFrom(t) && !t.IsAbstract)
+                    //    .ToArray();
+
+                    //var loader = new AnalyzerAssemblyLoader();
+                    //var analyzerRef = new AnalyzerFileReference(toolkitGenPath, loader);
+                    //var generators = analyzerRef.GetGenerators(LanguageNames.CSharp).ToArray();
 
                     if (genTypes.Length > 0)
                     {
-                        var generators = genTypes.Select(t => (ISourceGenerator)Activator.CreateInstance(t)!).ToArray();
-                        var driver = CSharpGeneratorDriver.Create(generators);
-                        driver.RunGeneratorsAndUpdateCompilation(compilation, out var updatedCompilation, out var generatorDiagnostics);
-                        compilation = (CSharpCompilation)updatedCompilation;
+                        foreach (var g in genTypes)
+                        {
+                            var incGen = (IIncrementalGenerator)Activator.CreateInstance(g)!;
+                            var srcGen = incGen.AsSourceGenerator();
+                            var driver = CSharpGeneratorDriver.Create(srcGen);
 
-                        foreach (var d in generatorDiagnostics)
-                            Console.WriteLine($"[GENERATOR] {d}");
+                            // Rulează generatorii
+                            var runResult = driver.RunGenerators(compilation).GetRunResult();
+
+                            foreach (var resultRun in runResult.Results)
+                            {
+                                foreach (var generated in resultRun.GeneratedSources)
+                                {
+                                    var genCode = generated.SourceText.ToString();
+                                    var genTree = CSharpSyntaxTree.ParseText(genCode);
+                                    compilation = compilation.AddSyntaxTrees(genTree);
+
+                                    Console.WriteLine($"[GENERATOR] Added {generated.HintName}");
+                                }
+                            }
+                        }
                     }
                 }
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[XLR.Core] Generator exec failed: {ex.Message}");
+                Console.WriteLine($"[GENERATOR][ERR] {ex}");
             }
+
+            //try
+            //{
+            //    var toolkitGenPath = FindToolkitGeneratorPath();
+
+            //    if (toolkitGenPath != null && File.Exists(toolkitGenPath))
+            //    {
+            //        var genAsm = Assembly.LoadFrom(toolkitGenPath);
+
+            //        // Caută toți generatorii incrementali
+            //        var genTypes = genAsm.GetTypes()
+            //            .Where(t => typeof(IIncrementalGenerator).IsAssignableFrom(t) && !t.IsAbstract)
+            //            .ToArray();
+
+            //        if (genTypes.Length > 0)
+            //        {
+            //            foreach (var g in genTypes)
+            //            {
+            //                try
+            //                {
+            //                    var incGen = (IIncrementalGenerator)Activator.CreateInstance(g)!;
+            //                    var srcGen = incGen.AsSourceGenerator();
+            //                    var driver = CSharpGeneratorDriver.Create(srcGen);
+            //                    driver.RunGeneratorsAndUpdateCompilation(compilation, out var updatedCompilation, out var diags);
+            //                    compilation = (CSharpCompilation)updatedCompilation;
+
+            //                    foreach (var d in diags)
+            //                        Console.WriteLine($"[GENERATOR] {d.Id}: {d.GetMessage()}");
+            //                }
+            //                catch (Exception ex)
+            //                {
+            //                    Console.WriteLine($"[GENERATOR][ERR] {g.Name}: {ex.Message}");
+            //                }
+            //            }
+            //        }
+            //        else
+            //        {
+            //            Console.WriteLine("[GENERATOR] Nu s-au găsit generatori în CommunityToolkit.Mvvm.SourceGenerators.dll");
+            //        }
+            //    }
+
+            //    //if (toolkitGenPath != null && File.Exists(toolkitGenPath))
+            //    //{
+            //    //    var genAsm = Assembly.LoadFrom(toolkitGenPath);
+            //    //    var genTypes = genAsm
+            //    //        .GetTypes()
+            //    //        .Where(t => typeof(ISourceGenerator).IsAssignableFrom(t) && !t.IsAbstract)
+            //    //        .ToArray();
+
+            //    //    if (genTypes.Length > 0)
+            //    //    {
+            //    //        var generators = genTypes.Select(t => (ISourceGenerator)Activator.CreateInstance(t)!).ToArray();
+            //    //        var driver = CSharpGeneratorDriver.Create(generators);
+            //    //        driver.RunGeneratorsAndUpdateCompilation(compilation, out var updatedCompilation, out var generatorDiagnostics);
+            //    //        compilation = (CSharpCompilation)updatedCompilation;
+
+            //    //        foreach (var d in generatorDiagnostics)
+            //    //            Console.WriteLine($"[GENERATOR] {d}");
+            //    //    }
+            //    //}
+
+            //    //if (toolkitGenPath != null && File.Exists(toolkitGenPath))
+            //    //{
+            //    //    var loader = new AnalyzerAssemblyLoader(); // clasa ta care implementează IAnalyzerAssemblyLoader
+            //    //    var analyzerRef = new AnalyzerFileReference(toolkitGenPath, loader);
+
+            //    //    // IA-I GENERATORII PENTRU C#
+            //    //    var generators = analyzerRef.GetGenerators(LanguageNames.CSharp).ToArray();
+
+            //    //    if (generators.Length > 0)
+            //    //    {
+            //    //        var driver = CSharpGeneratorDriver.Create(generators);
+            //    //        driver.RunGeneratorsAndUpdateCompilation(compilation, out var updatedCompilation, out var diagnostics);
+            //    //        compilation = (CSharpCompilation)updatedCompilation;
+
+            //    //        foreach (var d in diagnostics)
+            //    //            Console.WriteLine($"[GENERATOR] {d.Id}: {d.GetMessage()}");
+            //    //    }
+            //    //    else
+            //    //    {
+            //    //        Console.WriteLine("[GENERATOR] Nu s-au găsit generatori în CommunityToolkit.Mvvm.SourceGenerators.dll");
+            //    //    }
+            //    //}
+            //}
+            //catch (Exception ex)
+            //{
+            //    Console.WriteLine($"[XLR.Core] Generator exec failed: {ex.Message}");
+            //}
 
             // 🧱 Compilează în memorie
             using var ms = new MemoryStream();
@@ -314,9 +426,12 @@ public class IncrementalCompiler
             if (asm == null || string.IsNullOrEmpty(asm.Location))
                 return null;
 
-            var dir = Path.GetDirectoryName(asm.Location)!;
-            var genPath = Path.Combine(dir, "CommunityToolkit.Mvvm.SourceGenerators.dll");
-            return File.Exists(genPath) ? genPath : null;
+
+            return asm.Location;
+
+            //var dir = Path.GetDirectoryName(asm.Location)!;
+            //var genPath = Path.Combine(dir, "CommunityToolkit.Mvvm.SourceGenerators.dll");
+            //return File.Exists(genPath) ? genPath : null;
         }
         catch
         {

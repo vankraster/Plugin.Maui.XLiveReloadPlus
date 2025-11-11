@@ -52,6 +52,7 @@
     <Compile Include="SaveInterceptor.cs" />
     <Compile Include="SaveInterceptorProvider.cs" />
     <Compile Include="XLRPackage.cs" />
+    <Compile Include="XlrVsServer.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="source.extension.vsixmanifest">

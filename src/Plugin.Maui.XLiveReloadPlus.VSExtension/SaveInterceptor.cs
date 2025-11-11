@@ -23,7 +23,7 @@
 
 //        private IOleCommandTarget _next;
 //        private IVsTextView _textView;
-//        private static readonly Uri _runtimeUri = new("ws://localhost:5228");
+//        private static readonly Uri _runtimeUri = new("ws://localhost:5260");
 //        private static ClientWebSocket? _socket; 
 
 
@@ -174,11 +174,20 @@ namespace Plugin.Maui.XLiveReloadPlus.VSExtension
         private IOleCommandTarget _next;
         private readonly IWpfTextView _wpfTextView;
 
-        private static readonly Uri _runtimeUri = new("ws://localhost:5228");
-        private static ClientWebSocket? _socket;
 
         public SaveInterceptor(IWpfTextView wpfTextView)
         {
+            try
+            {
+                System.Diagnostics.Debug.WriteLine("[XLR.VS] WebSocket server before starting on port 5260");
+                XlrVsServer.Start(5260);
+                System.Diagnostics.Debug.WriteLine("[XLR.VS] WebSocket server started on port 5260");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("[XLR.VS] Failed to start server: " + ex.Message);
+            }
+
             _wpfTextView = wpfTextView;
         }
 
@@ -198,7 +207,7 @@ namespace Plugin.Maui.XLiveReloadPlus.VSExtension
         {
             ThreadHelper.ThrowIfNotOnUIThread();
 
-             
+
             // Interceptează comanda Save
             if (pguidCmdGroup == VSConstants.GUID_VSStandardCommandSet97 &&
                 nCmdID == (uint)VSConstants.VSStd97CmdID.SaveProjectItem)
@@ -227,11 +236,11 @@ namespace Plugin.Maui.XLiveReloadPlus.VSExtension
                     Code = code
                 };
 
-                string json = System.Text.Json.JsonSerializer.Serialize(payload);
+                string jsonPayload = System.Text.Json.JsonSerializer.Serialize(payload);
 
 
-                System.Diagnostics.Debug.WriteLine("[XLR.VS] OnDocumentSavedAsync : " + json);
-                SendToRuntimeAsync(json);
+                System.Diagnostics.Debug.WriteLine("[XLR.VS] OnDocumentSavedAsync : " + jsonPayload);
+                XlrVsServer.BroadcastAsync(jsonPayload);
             }
 
             return _next != null
@@ -242,26 +251,7 @@ namespace Plugin.Maui.XLiveReloadPlus.VSExtension
 
 
 
-        private static async Task SendToRuntimeAsync(string json)
-        {
-            try
-            {
-                if (_socket == null || _socket.State != WebSocketState.Open)
-                {
-                    _socket = new ClientWebSocket();
-                    await _socket.ConnectAsync(_runtimeUri, CancellationToken.None);
-                }
 
-                var bytes = Encoding.UTF8.GetBytes(json);
-                await _socket.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None);
-
-                System.Diagnostics.Debug.WriteLine("[XLR.VS] Sent JSON payload: " + json.Length + " bytes");
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine("[XLR.VS] Send failed: " + ex.Message);
-            }
-        }
 
         public void Detach() => _next = null;
     }

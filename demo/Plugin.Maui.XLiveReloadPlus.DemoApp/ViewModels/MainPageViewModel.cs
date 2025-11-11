@@ -20,7 +20,7 @@ namespace Plugin.Maui.XLiveReloadPlus.DemoApp.ViewModels
         [RelayCommand(AllowConcurrentExecutions = false)]
         public async Task Test()
         {
-            Counter+=10;
+            Counter+=100;
             privateTest = "change";
             PublicTest = "HHHH";
         }

@@ -16,7 +16,18 @@ namespace Plugin.Maui.XLiveReloadPlus.VSExtension
         protected override async Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
         {
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
+
             System.Diagnostics.Debug.WriteLine("[XLR.VS] Package loaded");
+            //try
+            //{
+            //    System.Diagnostics.Debug.WriteLine("[XLR.VS] WebSocket server before starting on port 5260");
+            //    XlrVsServer.Start(5260);
+            //    System.Diagnostics.Debug.WriteLine("[XLR.VS] WebSocket server started on port 5260");
+            //}
+            //catch (Exception ex)
+            //{
+            //    System.Diagnostics.Debug.WriteLine("[XLR.VS] Failed to start server: " + ex.Message);
+            //}
         }
     }
 }
